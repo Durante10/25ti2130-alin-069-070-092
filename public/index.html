@@ -71,6 +71,8 @@
     let engine = null;
     let animId = null;
     let mask = 0;
+    let spottedCount = 0;
+    let wasSpotted = false;
 
     const keys = {
       ArrowUp: 1, KeyW: 1,
@@ -139,6 +141,8 @@
 
         const wasm = await wasmMod.default();
         engine = new wasmMod.GameEngine(data.pos_x, data.pos_y);
+        spottedCount = data.spotted_count || 0;
+        wasSpotted = false;
         const userId = data.user_id;
         upassInput.value = '';
         saveMsgEl.textContent = '';
@@ -155,8 +159,17 @@
             engine.update();
             const px = new Uint8ClampedArray(wasm.memory.buffer, engine.get_buffer_ptr(), 240 * 160 * 4);
             ctx.putImageData(new ImageData(px, 240, 160), 0, 0);
+
+
+            const isSpotted = engine.is_spotted();
+            if (isSpotted && !wasSpotted) {
+              spottedCount += 1;
+            }
+            wasSpotted = isSpotted;
+
             const posText = `(${engine.get_pos_x().toFixed(1)}, ${engine.get_pos_y().toFixed(1)})`;
-            statusEl.textContent = `ID pengguna: ${userId} | Posisi: ${posText}`;
+            statusEl.textContent = `ID pengguna: ${userId} | Posisi: ${posText} | Terdeteksi: ${spottedCount}x`;
+
             hudEl.style.color = engine.is_spotted() ? '#f7768e' : '#a9b1d6';
             hudEl.textContent = engine.is_spotted()
               ? '⚠️ TERDETEKSI OLEH TRAINER! (Bab 3.2, hasil kali titik)'
@@ -190,6 +203,7 @@
           body: JSON.stringify({
             pos_x: engine.get_pos_x(),
             pos_y: engine.get_pos_y(),
+            spotted_count: spottedCount,
           }),
         });
         if (resp.status === 401) {

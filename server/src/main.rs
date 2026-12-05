@@ -49,6 +49,7 @@ struct AuthRes {
     user_id: i64,
     pos_x: f32,
     pos_y: f32,
+    spotted_count: i64,
 }
 
 #[derive(Serialize)]
@@ -60,6 +61,7 @@ struct ErrRes {
 struct SaveReq {
     pos_x: f32,
     pos_y: f32,
+    spotted_count: i64,
 }
 
 fn api_error(status: StatusCode, message: &str) -> ApiError {
@@ -133,7 +135,9 @@ async fn main() {
     let (db_path, public_dir) = resolve_paths();
     let mut conn = Connection::open(&db_path).expect("Gagal membuka game.db");
     let init_sql = include_str!("../../migrations/01_init.sql");
+    let stats_sql = include_str!("../../migrations/02_add_stats.sql");
     conn.execute_batch(init_sql).expect("Gagal menjalankan migrasi SQLite");
+    let _ = conn.execute_batch(stats_sql);
     migrate_passwords(&mut conn).expect("Gagal menjalankan migrasi kata sandi");
 
     let state = Arc::new(AppState {
@@ -211,17 +215,18 @@ fn authenticate(db: &Mutex<Connection>, req: AuthReq) -> Result<AuthRes, ApiErro
         [user_id],
     )
     .map_err(internal_error)?;
-    let (pos_x, pos_y) = conn
-        .query_row(
-            "SELECT pos_x, pos_y FROM player_saves WHERE user_id = ?1",
-            [user_id],
-            |row| Ok((row.get(0)?, row.get(1)?)),
-        )
-        .map_err(internal_error)?;
+    let (pos_x, pos_y, spotted_count) = conn
+    .query_row(
+        "SELECT pos_x, pos_y, spotted_count FROM player_saves WHERE user_id = ?1",
+        [user_id],
+        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+    )
+    .map_err(internal_error)?;
     Ok(AuthRes {
         user_id,
         pos_x,
         pos_y,
+        spotted_count,
     })
 }
 
@@ -301,8 +306,8 @@ async fn save_progress(
     };
     let conn = lock(&state.db)?;
     let affected = conn.execute(
-        "UPDATE player_saves SET pos_x = ?1, pos_y = ?2, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?3",
-        params![req.pos_x, req.pos_y, user_id],
+        "UPDATE player_saves SET pos_x = ?1, pos_y = ?2, spotted_count = ?3, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?4",
+        params![req.pos_x, req.pos_y, req.spotted_count, user_id],
     ).map_err(internal_error)?;
     if affected == 0 {
         return Err(api_error(

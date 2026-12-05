@@ -168,3 +168,13 @@ Unggah hasil pekerjaanmu pada penugasan di **Microsoft Teams** dengan menyertaka
 2. **Berkas `server/game.db`** hasil pengujianmu sendiri di dalam paket pengumpulan (berisi minimal satu akun dengan nama atau NIM-mu, serta kolom baru hasil migrasi SQLite). *(Catatan: apabila kamu juga meng-commit ke Git pribadi, file `.db` ada di `.gitignore`, sehingga perlu ditambahkan eksplisit dengan `git add -f server/game.db`.)*
 3. **Penjelasan singkat (3-5 kalimat)** di bagian bawah `README.md` (dan pada Isian 5.1 di Jobsheet) mengenai **modifikasi vektor** yang kamu buat.
 4. **Berkas [`docs/JOBSHEET_BAB3_VECTOR_VALLEY.docx`](docs/JOBSHEET_BAB3_VECTOR_VALLEY.docx)** yang telah diisi lengkap (potongan kode, tangkapan layar yang menunjukkan terminal, peramban, dan isi `game.db`, serta jawaban analisis).
+
+---
+
+## 8. Penjelasan Modifikasi Vektor
+
+### Opsi 1 - Wind Zone / Arus Sungai
+Kami menambahkan tile baru bernilai `3` pada `MAP` sebagai zona arus sungai (biru tua dengan garis putih). Setiap frame, ketika pemain berada di tile ini, vektor dorong konstan $\mathbf{w} = (0.7, 0)$ ditambahkan ke kecepatan pemain sehingga $\mathbf{v}_{baru} = \mathbf{v} + \mathbf{w}$ (penjumlahan vektor, Bab 3). Saat diuji, karakter yang diam di atas arus terbawa ke kanan sekitar 0.7 piksel per frame. Berjalan ke kiri melawan arus menghasilkan kecepatan $(-1.5, 0) + (0.7, 0) = (-0.8, 0)$, sedangkan berjalan ke kanan menjadi 2.2 piksel per frame.
+
+### Opsi 2 - NPC Trainer Patroli
+Trainer biru berpatroli bolak-balik antara $\mathbf{p}_1 = (128, 96)$ dan $\mathbf{p}_2 = (208, 96)$. Setiap frame, arah gerak dihitung dari vektor selisih $\mathbf{d} = \mathbf{p}_{tujuan} - \mathbf{p}_{trainer}$, lalu dinormalisasi menjadi $\mathbf{d} / \|\mathbf{d}\|$ supaya panjang langkahnya selalu 0.5 piksel per frame. Vektor satuan ini juga dipakai sebagai `trainer_dir`, sehingga arah hadap dan sudut pandang Trainer ikut berubah setiap kali ia berbalik. Saat diuji, Trainer bergerak bolak-balik di antara kedua titik dan tanda `!` tetap muncul ketika pemain masuk ke area pandangnya.

@@ -25,8 +25,11 @@ const T1_FOV: f32 = 60.0;
 const T2_RANGE: f32 = 80.0;
 const T2_FOV: f32 = 100.0;
 
-// Opsi 4: skala panah vektor kecepatan pemain
+// Opsi 4: skala panah vektor kecepatan pemain dan sprite
 const VEL_ARROW_SCALE: f32 = 6.0;
+const PLAYER_SPRITE: &[u8] = include_bytes!("player.rgba");
+const TRAINER_SPRITE: &[u8] = include_bytes!("trainer.rgba");
+const TRAINER2_SPRITE: &[u8] = include_bytes!("trainer2.rgba");
 
 
 // 0 = Rumput, 1 = Dinding, 2 = Lantai Es, 3 = Arus Sungai
@@ -203,6 +206,20 @@ impl GameEngine {
             || self.is_solid(min_x, max_y)
             || self.is_solid(max_x, max_y)
     }
+
+    /// Gambar sprite 16x16 RGBA (alpha 0 = transparan)
+    fn draw_sprite(&mut self, x: i32, y: i32, data: &[u8]) {
+        for sy in 0..16usize {
+            for sx in 0..16usize {
+                let i = (sy * 16 + sx) * 4;
+                if data[i + 3] == 0 {
+                    continue;
+                }
+                self.put_pixel(x + sx as i32, y + sy as i32, [data[i], data[i + 1], data[i + 2], 255]);
+            }
+        }
+    }
+    
     fn put_pixel(&mut self, x: i32, y: i32, rgba: [u8; 4]) {
         if x >= 0 && x < WIDTH as i32 && y >= 0 && y < HEIGHT as i32 {
             let idx = ((y as usize) * WIDTH + (x as usize)) * 4;
@@ -293,7 +310,7 @@ impl GameEngine {
 
 
         let (tx, ty) = (self.trainer_pos.x as i32, self.trainer_pos.y as i32);
-        self.draw_rect(tx + 2, ty + 2, 12, 12, [40, 80, 220, 255]);
+        self.draw_sprite(tx, ty, TRAINER_SPRITE);
         // Indikator arah hadap Trainer
         let face_x = tx + 7 + (self.trainer_dir.x * 4.0) as i32;
         let face_y = ty + 7 + (self.trainer_dir.y * 4.0) as i32;
@@ -306,7 +323,7 @@ impl GameEngine {
         
         // Opsi 3: sprite Trainer kedua (ungu)
         let (t2x, t2y) = (self.trainer2_pos.x as i32, self.trainer2_pos.y as i32);
-        self.draw_rect(t2x + 2, t2y + 2, 12, 12, [140, 70, 200, 255]);
+        self.draw_sprite(t2x, t2y, TRAINER2_SPRITE);
         let f2x = t2x + 7 + (self.trainer2_dir.x * 4.0) as i32;
         let f2y = t2y + 7 + (self.trainer2_dir.y * 4.0) as i32;
         self.draw_rect(f2x, f2y, 2, 2, [255, 235, 120, 255]);
@@ -315,13 +332,8 @@ impl GameEngine {
             self.draw_rect(t2x + 6, t2y - 2, 4, 2, [255, 50, 50, 255]);
         }
 
-        self.draw_rect(
-            self.player_pos.x as i32 + 2,
-            self.player_pos.y as i32 + 2,
-            12,
-            12,
-            [225, 55, 55, 255],
-        );
+        self.draw_sprite(self.player_pos.x as i32, self.player_pos.y as i32, PLAYER_SPRITE);
+        
         // Opsi 4: panah vektor kecepatan pemain
         if self.player_vel.norm() > 0.1 {
             let pc = self.player_pos.add(Vec2::new(8.0, 8.0));

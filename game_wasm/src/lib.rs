@@ -11,7 +11,11 @@ const BTN_DOWN: u8 = 1 << 1;
 const BTN_LEFT: u8 = 1 << 2;
 const BTN_RIGHT: u8 = 1 << 3;
 
-// 0 = Rumput, 1 = Dinding, 2 = Lantai Es
+// Opsi 1: vektor dorong arus sungai w = (wx, wy), dalam piksel per frame
+const WIND_X: f32 = 0.7;
+const WIND_Y: f32 = 0.0;
+
+// 0 = Rumput, 1 = Dinding, 2 = Lantai Es, 3 = Arus Sungai
 const MAP: [[u8; 15]; 10] = [
     [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
     [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
@@ -20,8 +24,8 @@ const MAP: [[u8; 15]; 10] = [
     [1, 0, 0, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 1],
     [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
     [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
-    [1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
-    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+    [1, 0, 0, 1, 1, 0, 3, 3, 3, 3, 0, 0, 0, 0, 1],
+    [1, 0, 0, 0, 0, 0, 3, 3, 3, 3, 0, 0, 0, 0, 1],
     [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
 ];
 
@@ -105,6 +109,12 @@ impl GameEngine {
         } else {
             self.player_vel = input.normalize().scale(1.5);
         }
+        
+        // Opsi 1: Wind Zone / Arus Sungai, v_baru = v + w
+        if tile == 3 {
+            let w = Vec2::new(WIND_X, WIND_Y);
+            self.player_vel = self.player_vel.add(w);
+        }
 
         let mut next = self.player_pos.add(self.player_vel);
         if self.hits_wall(next.x, self.player_pos.y) {
@@ -166,9 +176,14 @@ impl GameEngine {
                 let c = match MAP[ty][tx] {
                     1 => [45, 90, 55, 255],
                     2 => [165, 225, 250, 255],
+                    3 => [70, 130, 210, 255],
                     _ => [130, 200, 100, 255],
                 };
                 self.draw_rect(tx as i32 * 16, ty as i32 * 16, 16, 16, c);
+                                // Garis putih kecil sebagai penanda arah arus
+                if MAP[ty][tx] == 3 {
+                    self.draw_rect(tx as i32 * 16 + 3, ty as i32 * 16 + 7, 10, 2, [220, 240, 255, 255]);
+                }
             }
         }
         let (tx, ty) = (self.trainer_pos.x as i32, self.trainer_pos.y as i32);

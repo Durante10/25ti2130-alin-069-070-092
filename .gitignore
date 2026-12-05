@@ -1,5 +1,3 @@
 /game_wasm/target/
 /server/target/
-/server/game.db
-/server/game.db-*
 /public/pkg/

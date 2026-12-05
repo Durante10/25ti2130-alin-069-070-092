@@ -11,7 +11,14 @@ const BTN_DOWN: u8 = 1 << 1;
 const BTN_LEFT: u8 = 1 << 2;
 const BTN_RIGHT: u8 = 1 << 3;
 
-// 0 = Rumput, 1 = Dinding, 2 = Lantai Es
+// Opsi 1: vektor dorong arus sungai w = (wx, wy), dalam piksel per frame
+const WIND_X: f32 = 0.7;
+const WIND_Y: f32 = 0.0;
+
+// Opsi 2: kecepatan jalan Trainer saat patroli, dalam piksel per frame
+const TRAINER_SPEED: f32 = 0.5;
+
+// 0 = Rumput, 1 = Dinding, 2 = Lantai Es, 3 = Arus Sungai
 const MAP: [[u8; 15]; 10] = [
     [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
     [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
@@ -20,8 +27,8 @@ const MAP: [[u8; 15]; 10] = [
     [1, 0, 0, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 1],
     [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
     [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
-    [1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
-    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+    [1, 0, 0, 1, 1, 0, 3, 3, 3, 3, 0, 0, 0, 0, 1],
+    [1, 0, 0, 0, 0, 0, 3, 3, 3, 3, 0, 0, 0, 0, 1],
     [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
 ];
 
@@ -42,6 +49,9 @@ pub struct GameEngine {
     trainer_dir: Vec2,
     spotted: bool,
     input_mask: u8,
+    patrol_p1: Vec2,
+    patrol_p2: Vec2,
+    patrol_to_p2: bool,
 }
 
 #[wasm_bindgen]
@@ -56,6 +66,9 @@ impl GameEngine {
             trainer_dir: Vec2::new(-1.0, 0.0),
             spotted: false,
             input_mask: 0,
+            patrol_p1: Vec2::new(128.0, 96.0),
+            patrol_p2: Vec2::new(208.0, 96.0),
+            patrol_to_p2: false,
         };
         engine.render();
         engine
@@ -105,6 +118,12 @@ impl GameEngine {
         } else {
             self.player_vel = input.normalize().scale(1.5);
         }
+        
+        // Opsi 1: Wind Zone / Arus Sungai, v_baru = v + w
+        if tile == 3 {
+            let w = Vec2::new(WIND_X, WIND_Y);
+            self.player_vel = self.player_vel.add(w);
+        }
 
         let mut next = self.player_pos.add(self.player_vel);
         if self.hits_wall(next.x, self.player_pos.y) {
@@ -116,6 +135,17 @@ impl GameEngine {
             next.y = self.player_pos.y;
         }
         self.player_pos = next;
+        
+        // Opsi 2: NPC Trainer Patroli, arah = normalize(tujuan - posisi)
+        let tujuan = if self.patrol_to_p2 { self.patrol_p2 } else { self.patrol_p1 };
+        let ke_tujuan = tujuan.sub(self.trainer_pos);
+        if ke_tujuan.norm() <= TRAINER_SPEED {
+            self.trainer_pos = tujuan;
+            self.patrol_to_p2 = !self.patrol_to_p2;
+        } else {
+            self.trainer_dir = ke_tujuan.normalize();
+            self.trainer_pos = self.trainer_pos.add(self.trainer_dir.scale(TRAINER_SPEED));
+        }
 
         self.spotted = trainer_can_see(
             self.trainer_pos,
@@ -166,9 +196,14 @@ impl GameEngine {
                 let c = match MAP[ty][tx] {
                     1 => [45, 90, 55, 255],
                     2 => [165, 225, 250, 255],
+                    3 => [70, 130, 210, 255],
                     _ => [130, 200, 100, 255],
                 };
                 self.draw_rect(tx as i32 * 16, ty as i32 * 16, 16, 16, c);
+                                // Garis putih kecil sebagai penanda arah arus
+                if MAP[ty][tx] == 3 {
+                    self.draw_rect(tx as i32 * 16 + 3, ty as i32 * 16 + 7, 10, 2, [220, 240, 255, 255]);
+                }
             }
         }
         let (tx, ty) = (self.trainer_pos.x as i32, self.trainer_pos.y as i32);

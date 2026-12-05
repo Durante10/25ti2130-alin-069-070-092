@@ -15,6 +15,9 @@ const BTN_RIGHT: u8 = 1 << 3;
 const WIND_X: f32 = 0.7;
 const WIND_Y: f32 = 0.0;
 
+// Opsi 2: kecepatan jalan Trainer saat patroli, dalam piksel per frame
+const TRAINER_SPEED: f32 = 0.5;
+
 // 0 = Rumput, 1 = Dinding, 2 = Lantai Es, 3 = Arus Sungai
 const MAP: [[u8; 15]; 10] = [
     [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
@@ -46,6 +49,9 @@ pub struct GameEngine {
     trainer_dir: Vec2,
     spotted: bool,
     input_mask: u8,
+    patrol_p1: Vec2,
+    patrol_p2: Vec2,
+    patrol_to_p2: bool,
 }
 
 #[wasm_bindgen]
@@ -60,6 +66,9 @@ impl GameEngine {
             trainer_dir: Vec2::new(-1.0, 0.0),
             spotted: false,
             input_mask: 0,
+            patrol_p1: Vec2::new(128.0, 96.0),
+            patrol_p2: Vec2::new(208.0, 96.0),
+            patrol_to_p2: false,
         };
         engine.render();
         engine
@@ -126,6 +135,17 @@ impl GameEngine {
             next.y = self.player_pos.y;
         }
         self.player_pos = next;
+        
+        // Opsi 2: NPC Trainer Patroli, arah = normalize(tujuan - posisi)
+        let tujuan = if self.patrol_to_p2 { self.patrol_p2 } else { self.patrol_p1 };
+        let ke_tujuan = tujuan.sub(self.trainer_pos);
+        if ke_tujuan.norm() <= TRAINER_SPEED {
+            self.trainer_pos = tujuan;
+            self.patrol_to_p2 = !self.patrol_to_p2;
+        } else {
+            self.trainer_dir = ke_tujuan.normalize();
+            self.trainer_pos = self.trainer_pos.add(self.trainer_dir.scale(TRAINER_SPEED));
+        }
 
         self.spotted = trainer_can_see(
             self.trainer_pos,
